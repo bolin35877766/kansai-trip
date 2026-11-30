@@ -80,6 +80,19 @@ main.wrap{padding-bottom:calc(var(--tabh) + 36px + var(--sab))}
 .mv .lb i{flex:none;font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line);font-size:16px;position:relative;z-index:1}
 .sc{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;align-items:start}
 .sc .tm{font:700 14px var(--display);text-align:right;padding-top:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tx{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border:0;border-radius:999px;padding:8px 14px;min-height:40px;background:var(--soft);font:700 15px var(--display)}
+.tx:active{opacity:.6}
+.stay .tx{margin:0 0 0 auto;flex:none}
+.taxi{position:fixed;inset:0;z-index:50;background:var(--card);display:flex;flex-direction:column;justify-content:center;gap:18px;padding:calc(24px + var(--sat)) 24px calc(24px + var(--sab));text-align:center}
+.taxi .ja{font:900 clamp(40px,13vw,72px)/1.2 var(--display);word-break:keep-all;overflow-wrap:anywhere}
+.taxi .ad{font:700 clamp(22px,6.5vw,32px)/1.4 var(--display)}
+.taxi .ph{font:700 clamp(24px,7vw,34px)/1.3 var(--display);color:var(--c,var(--osaka))}
+.taxi .zh{font-size:18px;color:var(--muted)}
+.taxi button{margin:12px auto 0;border:0;border-radius:999px;padding:14px 40px;font:700 20px var(--display);background:var(--soft)}
+.sc.now .bd{box-shadow:0 0 0 3px var(--c),var(--shadow)}
+.sc.now .tm,.mv.now .tm{color:#fff}
+.sc.now .tm span,.mv.now .tm span{display:inline-block;background:var(--c);border-radius:8px;padding:2px 6px;font:700 14px var(--display)}
+.mv.now .lb{color:var(--c)}.mv.now .lb i{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent)}
 .sc{scroll-margin-top:calc(70px + var(--sat))}
 .sc .bd{position:relative;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:12px 56px 12px 14px;box-shadow:var(--shadow);transition:opacity .2s}
 .sc .bd::before{content:"";position:absolute;left:-15px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--bg)}
@@ -133,7 +146,7 @@ const TRIP={
   title:"京阪神五日遊",sub:"2026/12/12–12/16",
   cities:{osaka:"大阪",kyoto:"京都",kobe:"神戶"},
   kinds:{station:"交通",temple:"寺社",park:"自然",view:"景觀",street:"街區",shop:"商店街",hotel:"住宿"},
-  hotel:{n:"BON Condominium Umeda",ja:"BONコンドミニアム梅田",nights:"12/12–12/16・4 晚",
+  hotel:{n:"BON Condominium Umeda",ja:"BONコンドミニアム梅田",jaAddr:"大阪府大阪市北区中崎西3丁目1-4",nights:"12/12–12/16・4 晚",
     q:"BON Condominium Umeda, 3 Chome-1-4 Nakazakinishi, Kita Ward, Osaka",ll:[34.7076,135.5012]},
   flights:{
     out:{code:"BR 176",date:"12/12（六）",from:"TPE",fromN:"桃園 T2",to:"UKB",toN:"神戶機場",dep:"14:30",arr:"18:00",dur:"2 小時 30 分"},
@@ -207,12 +220,13 @@ const cvar=c=>`--c:var(--${c})`;
 const id=(i,j)=>`d${i}s${j}`;
 const isMove=s=>s.k==="station";
 const km=(a,b)=>{const R=6371,r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*R};
-const mvRow=(t,ic,txt)=>`<div class="mv"><div class="tm">${esc(t)}</div><div class="lb"><i>${ic}</i>${esc(txt)}</div></div>`;
+const mvRow=(t,ic,txt)=>`<div class="mv" data-t="${esc(t)}"><div class="tm">${esc(t)}</div><div class="lb"><i>${ic}</i>${esc(txt)}</div></div>`;
 const pct=i=>{const s=TRIP.days[i].stops.map((x,j)=>[x,j]).filter(([x])=>!isMove(x));return s.length?Math.round(s.filter(([,j])=>done[id(i,j)]).length/s.length*100):0};
 const maps=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
 const S=s=>s.hotel?{...s,q:TRIP.hotel.q,ll:TRIP.hotel.ll}:s;
 const H=TRIP.hotel;
-const stayCard=()=>`<div class="stay"><div class="ic">宿</div><div><b>${esc(H.n)}</b><span>${esc(H.nights)}</span></div></div>`;
+const txBtn=s=>`<button class="tx" data-ja="${esc(s.hotel?H.ja:(s.ja||s.q))}" data-zh="${esc(s.hotel?H.n:s.n)}"${s.hotel&&H.jaAddr?` data-ad="${esc(H.jaAddr)}"`:""}>🚕 給司機看</button>`;
+const stayCard=()=>`<div class="stay"><div class="ic">宿</div><div><b>${esc(H.n)}</b><span>${esc(H.nights)}</span></div>${txBtn({hotel:true})}</div>`;
 const dayPts=i=>{const d=TRIP.days[i];const out=[];d.stops.map(S).forEach(s=>{if(s.ll&&!isMove(s)&&!(s.hotel&&d.noHotelOnMap))out.push(s)});if(!d.noHotelOnMap&&!out.some(s=>s.hotel))out.unshift({n:H.n,t:"出發",q:H.q,ll:H.ll,hotel:true});return out};
 
 $("#title").innerHTML=`${esc(TRIP.title)}<small>${esc(TRIP.sub)}</small>`;
@@ -237,11 +251,12 @@ function renderDay(i){
   ${d.flight?flightCard(TRIP.flights[d.flight]):""}
   ${i<n-1?stayCard():""}
   <div class="tl">${(c=>d.stops.map(S).map((s,j,a)=>{if(isMove(s))return mvRow(s.t,/機場/.test(s.n)?"✈️":"🚃",/機場/.test(s.n)?s.n:"移動");
-    const pv=a[j-1],gap=pv&&!isMove(pv)&&pv.ll&&s.ll&&km(pv.ll,s.ll)>.4?mvRow("","🚃","移動"):"";const lb=s.hotel?"宿":++c;return gap+`<article class="sc${done[id(i,j)]?" done":""}" data-id="${id(i,j)}" data-n="${lb}">
+    const pv=a[j-1],gap=pv&&!isMove(pv)&&pv.ll&&s.ll&&km(pv.ll,s.ll)>.4?mvRow("","🚃","移動"):"";const lb=s.hotel?"宿":++c;return gap+`<article class="sc${done[id(i,j)]?" done":""}" data-id="${id(i,j)}" data-n="${lb}" data-t="${esc(s.t)}">
     <div class="tm">${esc(s.t)}</div>
     <div class="bd"><h3><span class="nb${s.hotel?" h":""}">${lb}</span>${esc(s.n)}</h3><span class="kind">${esc(TRIP.kinds[s.k]||"")}</span>
     ${s.d?`<p>${esc(s.d)}</p>`:""}
     ${PHOTOS[s.q]&&!s.hotel?`<div class="phs">${PHOTOS[s.q].map(([u,pg,a,l])=>`<a href="${esc(pg)}" target="_blank" rel="noopener" title="${esc((a?a+"・":"")+l+"・Wikimedia Commons")}"><img src="${esc(u)}" alt="${esc(s.n)}" loading="lazy"></a>`).join("")}</div>`:""}
+    ${txBtn(s)}
     <button class="ck" aria-label="標記 ${esc(s.n)} 已去過" aria-pressed="${!!done[id(i,j)]}">✓</button></div></article>`}).join(""))(0)}</div></div>`;
   attachMap(i);
   showWx(i);
@@ -261,7 +276,8 @@ function loadWx(){
   const u="https://api.open-meteo.com/v1/forecast?latitude="+ll.map(x=>x[0]).join(",")+"&longitude="+ll.map(x=>x[1]).join(",")+
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&current=temperature_2m,weather_code&timezone=Asia%2FTokyo&forecast_days=16";
   return wxP=fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>{const d=Array.isArray(j)?j:[j];
-    try{localStorage.setItem(WX_KEY,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}).catch(e=>{wxP=null;throw e});
+    try{localStorage.setItem(WX_KEY,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}).catch(e=>{wxP=null;
+    try{const c=JSON.parse(localStorage.getItem(WX_KEY)||"null");if(c)return c.d}catch(_){}throw e});
 }
 function showWx(i){
   loadWx().then(all=>{const box=$("#wx"),w=all[i];if(!box||!w||curDay!==i)return;
@@ -274,6 +290,22 @@ function showWx(i){
   }).catch(()=>{});
 }
 let curDay=0;
+const nowJP=()=>{const q=new URLSearchParams(location.search).get("now");if(q)return q.replace("T"," ").slice(0,16);
+  return new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date())};
+const todayIdx=()=>TRIP.days.findIndex((_,i)=>dayISO(i)===nowJP().slice(0,10));
+function markNow(scroll){
+  document.querySelectorAll(".now").forEach(e=>{e.classList.remove("now");const sp=e.querySelector(".tm span");if(sp)sp.replaceWith(e.dataset.t)});
+  const n=nowJP();if(dayISO(curDay)!==n.slice(0,10))return;
+  const hm=n.slice(11,16);let cur=null;
+  document.querySelectorAll(".tl [data-t]").forEach(e=>{const t=e.dataset.t;if(/^\d\d:\d\d$/.test(t)&&t<=hm)cur=e});
+  if(!cur)return;
+  cur.classList.add("now");cur.querySelector(".tm").innerHTML="<span>現在</span>";
+  if(scroll)setTimeout(()=>cur.scrollIntoView({block:"center",behavior:"smooth"}),350);
+}
+let seenDay=nowJP().slice(0,10);
+setInterval(()=>markNow(false),60e3);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;const d=nowJP().slice(0,10);
+  if(d!==seenDay){seenDay=d;const t=todayIdx();if(t>=0&&t!==curDay){location.hash="d"+(t+1);return}}markNow(false)});
 let mapRO=null,mapTok=0,useG=!!GKEY,gmP=null;
 /* 有 config.js 的 key 就用 Google 地圖；沒有 key 或載入失敗就退回 SVG 示意圖 */
 function attachMap(sel){
@@ -350,13 +382,21 @@ function drawMap(svg,sel){
 function route(){
   const h=location.hash.slice(1),m=/^d(\d+)$/.exec(h);
   const clamp=v=>Math.min(Math.max(v,0),TRIP.days.length-1);
-  const i=m?clamp(+m[1]-1):0;
+  const t=todayIdx(),i=m?clamp(+m[1]-1):t>=0?t:0;
+  document.querySelector(".taxi")?.remove();
   curDay=i;
   renderDay(i);
   renderDays(i);
   window.scrollTo(0,0);
+  markNow(i===t);
+}
+function showTaxi(b){
+  const v=document.createElement("div");v.className="taxi";v.setAttribute("role","dialog");v.style.cssText=document.querySelector(".view")?.getAttribute("style")||"";
+  v.innerHTML=`<div class="ja">${esc(b.dataset.ja)}</div>${b.dataset.ad?`<div class="ad">${esc(b.dataset.ad)}</div>`:""}<div class="ph">ここまでお願いします</div><div class="zh">${esc(b.dataset.zh)}</div><button>關閉</button>`;
+  v.addEventListener("click",()=>v.remove());document.body.append(v);
 }
 document.addEventListener("click",e=>{
+  const tx=e.target.closest(".tx");if(tx){showTaxi(tx);return}
   const h=e.target.closest("[data-h]");
   if(h){location.hash=h.dataset.h;return}
   const mk=e.target.closest(".mk");
@@ -382,6 +422,12 @@ document.addEventListener("touchend",e=>{if(!swOK)return;const t=e.changedTouche
   const m=/^d(\d+)$/.exec(location.hash.slice(1));const i=m?+m[1]:1;
   if(dx<0&&i<TRIP.days.length)location.hash="d"+(i+1);if(dx>0&&i>1)location.hash="d"+(i-1)},{passive:true});
 window.addEventListener("hashchange",route);
+if("serviceWorker" in navigator&&location.protocol==="https:"||location.hostname==="localhost"){
+  navigator.serviceWorker?.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
+    const urls=Object.values(PHOTOS).flat().map(x=>x[0]);
+    caches.open("trip-photos-v1").then(c=>urls.reduce((p,u)=>p.then(()=>c.match(u).then(h=>h||fetch(u,{mode:"cors"}).then(r=>r.ok&&c.put(u,r)).catch(()=>{}))),Promise.resolve()));
+  }).catch(()=>{});
+}
 route();
 }
 </script>
