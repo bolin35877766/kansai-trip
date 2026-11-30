@@ -80,15 +80,9 @@ main.wrap{padding-bottom:calc(var(--tabh) + 36px + var(--sab))}
 .mv .lb i{flex:none;font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line);font-size:16px;position:relative;z-index:1}
 .sc{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;align-items:start}
 .sc .tm{font:700 14px var(--display);text-align:right;padding-top:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tx{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border:0;border-radius:999px;padding:8px 14px;min-height:40px;background:var(--soft);font:700 15px var(--display)}
+.tx{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border:0;color:inherit;text-decoration:none;border-radius:999px;padding:8px 14px;min-height:40px;background:var(--soft);font:700 15px var(--display)}
 .tx:active{opacity:.6}
 .stay .tx{margin:0 0 0 auto;flex:none}
-.taxi{position:fixed;inset:0;z-index:50;background:var(--card);display:flex;flex-direction:column;justify-content:center;gap:18px;padding:calc(24px + var(--sat)) 24px calc(24px + var(--sab));text-align:center}
-.taxi .ja{font:900 clamp(40px,13vw,72px)/1.2 var(--display);word-break:keep-all;overflow-wrap:anywhere}
-.taxi .ad{font:700 clamp(22px,6.5vw,32px)/1.4 var(--display)}
-.taxi .ph{font:700 clamp(24px,7vw,34px)/1.3 var(--display);color:var(--c,var(--osaka))}
-.taxi .zh{font-size:18px;color:var(--muted)}
-.taxi button{margin:12px auto 0;border:0;border-radius:999px;padding:14px 40px;font:700 20px var(--display);background:var(--soft)}
 .sc.now .bd{box-shadow:0 0 0 3px var(--c),var(--shadow)}
 .sc.now .tm,.mv.now .tm{color:#fff}
 .sc.now .tm span,.mv.now .tm span{display:inline-block;background:var(--c);border-radius:8px;padding:2px 6px;font:700 14px var(--display)}
@@ -229,7 +223,8 @@ const pct=i=>{const s=TRIP.days[i].stops.map((x,j)=>[x,j]).filter(([x])=>!isMove
 const maps=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
 const S=s=>s.hotel?{...s,q:TRIP.hotel.q,ll:TRIP.hotel.ll}:s;
 const H=TRIP.hotel;
-const txBtn=s=>`<button class="tx" data-ja="${esc(s.hotel?H.ja:(s.ja||s.q))}" data-zh="${esc(s.hotel?H.n:s.n)}"${s.hotel&&H.jaAddr?` data-ad="${esc(H.jaAddr)}"`:""}>🚕 給司機看</button>`;
+const uber=s=>{const[la,ln]=s.hotel?H.ll:s.ll,p=new URLSearchParams({action:"setPickup",pickup:"my_location","dropoff[latitude]":la,"dropoff[longitude]":ln,"dropoff[nickname]":s.hotel?H.ja:(s.ja||s.q),"dropoff[formatted_address]":s.hotel?H.jaAddr:(s.ja||s.q)});return"https://m.uber.com/ul/?"+p};
+const txBtn=s=>`<a class="tx" href="${esc(uber(s))}" target="_blank" rel="noopener">🚕 Uber 叫車</a>`;
 const stayCard=()=>`<div class="stay"><div class="ic">宿</div><div><b>${esc(H.n)}</b><span>${esc(H.nights)}</span></div>${txBtn({hotel:true})}</div>`;
 const dayPts=i=>{const d=TRIP.days[i];const out=[];d.stops.map(S).forEach(s=>{if(s.ll&&!isMove(s)&&!(s.hotel&&d.noHotelOnMap))out.push(s)});if(!d.noHotelOnMap&&!out.some(s=>s.hotel))out.unshift({n:H.n,t:"出發",q:H.q,ll:H.ll,hotel:true});return out};
 
@@ -387,20 +382,13 @@ function route(){
   const h=location.hash.slice(1),m=/^d(\d+)$/.exec(h);
   const clamp=v=>Math.min(Math.max(v,0),TRIP.days.length-1);
   const t=todayIdx(),i=m?clamp(+m[1]-1):t>=0?t:0;
-  document.querySelector(".taxi")?.remove();
   curDay=i;
   renderDay(i);
   renderDays(i);
   window.scrollTo(0,0);
   markNow(i===t);
 }
-function showTaxi(b){
-  const v=document.createElement("div");v.className="taxi";v.setAttribute("role","dialog");v.style.cssText=document.querySelector(".view")?.getAttribute("style")||"";
-  v.innerHTML=`<div class="ja">${esc(b.dataset.ja)}</div>${b.dataset.ad?`<div class="ad">${esc(b.dataset.ad)}</div>`:""}<div class="ph">ここまでお願いします</div><div class="zh">${esc(b.dataset.zh)}</div><button>關閉</button>`;
-  v.addEventListener("click",()=>v.remove());document.body.append(v);
-}
 document.addEventListener("click",e=>{
-  const tx=e.target.closest(".tx");if(tx){showTaxi(tx);return}
   const h=e.target.closest("[data-h]");
   if(h){location.hash=h.dataset.h;return}
   const mk=e.target.closest(".mk");
