@@ -57,6 +57,9 @@ main.wrap{padding-bottom:calc(var(--tabh) + 36px + var(--sab))}
 .banner{border-radius:20px;padding:18px;color:#fff;margin:16px 0 12px;position:relative;overflow:hidden;background:linear-gradient(125deg,var(--c),color-mix(in srgb,var(--c) 55%,#F2A541))}
 .banner::after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.15)}
 .banner::before{content:"";position:absolute;right:50px;bottom:-70px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.1)}
+.banner .wx{position:absolute;right:16px;top:16px;z-index:1;text-align:right;line-height:1.25}
+.banner .wx b{display:block;font:700 20px var(--display)}
+.banner .wx span{font-size:13px;opacity:.9}
 .banner .num{font:900 44px/1 var(--display)}
 .banner .num small{font-size:17px;margin-left:6px}
 .banner .city{font:700 22px/1.2 var(--display);margin-top:6px;position:relative;z-index:1}
@@ -222,7 +225,7 @@ function flightCard(f){
 function renderDay(i){
   const d=TRIP.days[i],n=TRIP.days.length;
   $("#main").innerHTML=`<div class="view" style="${cvar(d.city)}">
-  <div class="banner"><div class="num">Day ${i+1}<small>${esc(d.date)}（${esc(d.wd)}）</small></div>
+  <div class="banner"><div class="wx" id="wx"></div><div class="num">Day ${i+1}<small>${esc(d.date)}（${esc(d.wd)}）</small></div>
   <div class="city">${esc(TRIP.cities[d.city])}・${esc(d.title)}</div><div class="sub">${d.stops.length} 個點</div></div>
   <div class="mapbox" style="margin-bottom:14px"><svg id="msvg" role="img" aria-label="今天的景點位置"></svg></div>
   ${d.flight?flightCard(TRIP.flights[d.flight]):""}
@@ -234,9 +237,36 @@ function renderDay(i){
     ${PHOTOS[s.q]&&!s.hotel?`<div class="phs">${PHOTOS[s.q].map(([u,pg,a,l])=>`<a href="${esc(pg)}" target="_blank" rel="noopener" title="${esc((a?a+"・":"")+l+"・Wikimedia Commons")}"><img src="${esc(u)}" alt="${esc(s.n)}" loading="lazy"></a>`).join("")}</div>`:""}
     <button class="ck" aria-label="標記 ${esc(s.n)} 已去過" aria-pressed="${!!done[id(i,j)]}">✓</button></div></article>`}).join(""))(0)}</div></div>`;
   attachMap(i);
+  showWx(i);
 }
 /* key 經過混淆（反轉＋base64），只是不讓明碼出現在原始碼；真正的保護是 Google Cloud 的網站限制 */
 const GKEY=window.GMAPS_KEY||(window.GMAPS_KEY_ENC?[...atob(window.GMAPS_KEY_ENC)].reverse().join(""):"");
+/* 天氣：Open-Meteo（免費、不用 key），每天取那天景點的平均位置，快取 30 分鐘 */
+const WX_KEY="trip-wx:"+TRIP.title+TRIP.sub;
+let wxP=null;
+const wxIcon=c=>c===0?"☀️":c<=2?"🌤️":c===3?"☁️":c<=48?"🌫️":c<=57?"🌦️":c<=67?"🌧️":c<=77?"🌨️":c<=82?"🌧️":c<=86?"🌨️":"⛈️";
+const dayISO=i=>{const y=(TRIP.sub.match(/\d{4}/)||[new Date().getFullYear()])[0];const[m,d]=TRIP.days[i].date.split("/");return `${y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`};
+const dayLL=i=>{const p=dayPts(i).filter(s=>!s.hotel);const a=p.length?p:dayPts(i);return[0,1].map(k=>(a.reduce((t,s)=>t+s.ll[k],0)/a.length).toFixed(2))};
+function loadWx(){
+  if(wxP)return wxP;
+  try{const c=JSON.parse(localStorage.getItem(WX_KEY)||"null");if(c&&Date.now()-c.t<30*60e3)return wxP=Promise.resolve(c.d)}catch(e){}
+  const ll=TRIP.days.map((_,i)=>dayLL(i));
+  const u="https://api.open-meteo.com/v1/forecast?latitude="+ll.map(x=>x[0]).join(",")+"&longitude="+ll.map(x=>x[1]).join(",")+
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&current=temperature_2m,weather_code&timezone=Asia%2FTokyo&forecast_days=16";
+  return wxP=fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>{const d=Array.isArray(j)?j:[j];
+    try{localStorage.setItem(WX_KEY,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}).catch(e=>{wxP=null;throw e});
+}
+function showWx(i){
+  loadWx().then(all=>{const box=$("#wx"),w=all[i];if(!box||!w||curDay!==i)return;
+    const k=w.daily.time.indexOf(dayISO(i));if(k<0)return;
+    const D=w.daily,hi=Math.round(D.temperature_2m_max[k]),lo=Math.round(D.temperature_2m_min[k]),pr=D.precipitation_probability_max[k];
+    const today=w.current&&w.current.time.slice(0,10)===dayISO(i);
+    box.title="天氣資料：Open-Meteo.com";
+    box.innerHTML=today?`<b>${wxIcon(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}°</b><span>${hi}° / ${lo}°${pr!=null?"・☔ "+pr+"%":""}</span>`
+      :`<b>${wxIcon(D.weather_code[k])} ${hi}° / ${lo}°</b>${pr!=null?`<span>☔ ${pr}%</span>`:""}`;
+  }).catch(()=>{});
+}
+let curDay=0;
 let mapRO=null,mapTok=0,useG=!!GKEY,gmP=null;
 /* 有 config.js 的 key 就用 Google 地圖；沒有 key 或載入失敗就退回 SVG 示意圖 */
 function attachMap(sel){
@@ -314,6 +344,7 @@ function route(){
   const h=location.hash.slice(1),m=/^d(\d+)$/.exec(h);
   const clamp=v=>Math.min(Math.max(v,0),TRIP.days.length-1);
   const i=m?clamp(+m[1]-1):0;
+  curDay=i;
   renderDay(i);
   renderDays(i);
   window.scrollTo(0,0);
