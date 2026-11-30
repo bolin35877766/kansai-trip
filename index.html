@@ -199,13 +199,11 @@ function renderOverview(){
   $("#main").innerHTML=`<div class="view">
   <div class="banner" style="${cvar("osaka")}"><div class="num">${TRIP.days.length}<small>天</small></div>
   <div class="city">${esc(TRIP.title)}</div><div class="sub">${esc(TRIP.sub)}・${Object.values(TRIP.cities).map(esc).join("・")}</div></div>
-  <div class="mapbox"><svg id="msvg" role="img" aria-label="全部景點與住宿位置"></svg></div>
-  <p class="note" id="mnote" style="margin:6px 0 14px">● 景點　宿 住宿　位置依經緯度排列的示意圖</p>
+  <div class="mapbox" style="margin-bottom:14px"><svg id="msvg" role="img" aria-label="全部景點與住宿位置"></svg></div>
   ${flightCard(TRIP.flights.out)}${flightCard(TRIP.flights.back)}${stayCard()}
   <div class="ov">${TRIP.days.map((d,i)=>`<button class="ovr" style="${cvar(d.city)}" data-h="d${i+1}">
     <div class="d">${esc(d.date)}<small>週${esc(d.wd)}・${esc(TRIP.cities[d.city])}</small></div>
-    <div><b>${esc(d.title)}</b><span>${d.stops.filter(s=>s.k!=="station"&&s.k!=="hotel").map(s=>esc(s.n)).join("、")}</span></div></button>`).join("")}</div>
-  <p class="note">點景點右邊的圓圈可以打勾，進度只存在這支手機的瀏覽器裡。</p></div>`;
+    <div><b>${esc(d.title)}</b><span>${d.stops.filter(s=>s.k!=="station"&&s.k!=="hotel").map(s=>esc(s.n)).join("、")}</span></div></button>`).join("")}</div></div>`;
   attachMap(-1);
 }
 function renderDay(i){
@@ -258,7 +256,6 @@ async function gMap(box,sel,tok){
   if(sel<0){
     TRIP.days.forEach(d=>dayPts(TRIP.days.indexOf(d)).forEach(s=>{if(!s.hotel)pin(s.ll,"",`var(--${d.city})`,"s",s.n)}));
     pin(H.ll,"宿","","h",H.n);
-    const note=$("#mnote");if(note)note.textContent="● 景點（顏色代表城市）　宿 住宿";
   }else{
     const city=`var(--${TRIP.days[sel].city})`,pts=dayPts(sel);let n=0;
     pts.forEach(s=>s.hotel?pin(s.ll,"宿","","h",s.n,"宿"):(n++,pin(s.ll,n,city,"",s.n,n)));
