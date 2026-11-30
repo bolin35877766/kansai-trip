@@ -51,3 +51,9 @@ python -m http.server 8000
 
 - 景點打勾的進度存在瀏覽器的 localStorage，只會留在那台裝置、那個瀏覽器上。
 - 景點座標是大概的位置，誤差可能有幾十到幾百公尺。
+
+## Google 地圖 API key
+
+- 本機：`config.js`（已在 `.gitignore`，不會 commit），格式見 `config.example.js`。沒有這個檔案時，地圖會退回 SVG 示意圖
+- GitHub Pages：key 存在 repo 的 Secret `GMAPS_KEY`，由 `.github/workflows/pages.yml` 在部署時產生混淆過的 `config.js`
+- 混淆只是讓原始碼裡沒有明碼，F12 的「網路」分頁仍看得到 key；真正的保護是 Google Cloud 的網站限制和每日配額

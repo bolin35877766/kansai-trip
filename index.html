@@ -90,6 +90,10 @@ main{padding-bottom:60px}
 .mapbox svg{position:absolute;inset:0;width:100%;height:100%}
 .mapbox svg text{font-family:var(--display);font-weight:700;paint-order:stroke;stroke-linejoin:round}
 .mapbox .mk{cursor:pointer}
+.mapbox .gmap{position:absolute;inset:0}
+.gpin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 14px var(--display);border:2.5px solid #fff;box-shadow:0 1px 4px #0006;cursor:pointer;transform:translateY(50%)}
+.gpin.h{width:30px;height:30px;border-radius:8px;background:#D9822B;font-size:15px}
+.gpin.s{width:12px;height:12px;border-width:2px;cursor:default}
 .maprow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pl{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 .pl li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;scroll-margin-top:140px}
@@ -108,6 +112,7 @@ main{padding-bottom:60px}
   <nav class="days" id="days" aria-label="選擇日期"></nav>
 </div></header>
 <main class="wrap" id="main"></main>
+<script src="config.js"></script>
 <script>
 {
 /* ===== 行程資料：換一趟旅行只要改這一段 ===== */
@@ -195,7 +200,7 @@ function renderOverview(){
   <div class="banner" style="${cvar("osaka")}"><div class="num">${TRIP.days.length}<small>天</small></div>
   <div class="city">${esc(TRIP.title)}</div><div class="sub">${esc(TRIP.sub)}・${Object.values(TRIP.cities).map(esc).join("・")}</div></div>
   <div class="mapbox"><svg id="msvg" role="img" aria-label="全部景點與住宿位置"></svg></div>
-  <p class="note" style="margin:6px 0 14px">● 景點　宿 住宿　位置依經緯度排列的示意圖</p>
+  <p class="note" id="mnote" style="margin:6px 0 14px">● 景點　宿 住宿　位置依經緯度排列的示意圖</p>
   ${flightCard(TRIP.flights.out)}${flightCard(TRIP.flights.back)}${stayCard()}
   <div class="ov">${TRIP.days.map((d,i)=>`<button class="ovr" style="${cvar(d.city)}" data-h="d${i+1}">
     <div class="d">${esc(d.date)}<small>週${esc(d.wd)}・${esc(TRIP.cities[d.city])}</small></div>
@@ -222,10 +227,45 @@ function renderDay(i){
   ${i<n-1?`<a class="btn" href="#d${i+2}">${esc(TRIP.days[i+1].date)} →</a>`:`<span></span>`}</div></div>`;
   attachMap(i);
 }
-let mapRO=null;
+/* key 經過混淆（反轉＋base64），只是不讓明碼出現在原始碼；真正的保護是 Google Cloud 的網站限制 */
+const GKEY=window.GMAPS_KEY||(window.GMAPS_KEY_ENC?[...atob(window.GMAPS_KEY_ENC)].reverse().join(""):"");
+let mapRO=null,mapTok=0,useG=!!GKEY,gmP=null;
+/* 有 config.js 的 key 就用 Google 地圖；沒有 key 或載入失敗就退回 SVG 示意圖 */
 function attachMap(sel){
-  const svg=$("#msvg");if(mapRO)mapRO.disconnect();
-  mapRO=new ResizeObserver(()=>drawMap(svg,sel));mapRO.observe(svg);
+  const svg=$("#msvg");if(mapRO)mapRO.disconnect();const tok=++mapTok;
+  const svgMap=()=>{if(tok!==mapTok)return;svg.parentNode.querySelector(".gmap")?.remove();svg.style.display="";
+    mapRO=new ResizeObserver(()=>drawMap(svg,sel));mapRO.observe(svg)};
+  if(!useG)return svgMap();
+  svg.style.display="none";const box=document.createElement("div");box.className="gmap";svg.after(box);
+  gMap(box,sel,tok).catch(e=>{console.warn("Google 地圖載入失敗，改用示意圖",e);useG=false;svgMap()});
+}
+window.gm_authFailure=()=>{useG=false;attachMap(/^#d(\d+)$/.test(location.hash)?Math.min(+location.hash.slice(2),TRIP.days.length)-1:-1)};
+const loadGM=()=>gmP||(gmP=new Promise((res,rej)=>{window.__gmcb=res;const s=document.createElement("script");
+  s.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(GKEY)+"&v=weekly&loading=async&language=zh-TW&callback=__gmcb";
+  s.async=true;s.onerror=()=>{gmP=null;rej(new Error("script load failed"))};document.head.append(s)})
+  .then(()=>Promise.all([google.maps.importLibrary("maps"),google.maps.importLibrary("marker")])));
+const cssColor=v=>{const e=document.createElement("i");e.style.color=v;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+function goCard(n){const card=document.querySelector(`.sc[data-n="${CSS.escape(String(n))}"]`);if(card){document.querySelectorAll(".sc.hi").forEach(x=>x.classList.remove("hi"));card.classList.add("hi");card.scrollIntoView({block:"center",behavior:"smooth"})}}
+async function gMap(box,sel,tok){
+  const[{Map,Polyline},{AdvancedMarkerElement}]=await loadGM();
+  if(tok!==mapTok)return;
+  const map=new Map(box,{mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,clickableIcons:false,gestureHandling:"cooperative",
+    colorScheme:google.maps.ColorScheme?.FOLLOW_SYSTEM||"FOLLOW_SYSTEM"});
+  const bounds=new google.maps.LatLngBounds();
+  const pin=(ll,txt,bg,cls,title,n)=>{const e=document.createElement("div");e.className="gpin "+cls;if(bg)e.style.background=bg;e.textContent=txt;
+    const m=new AdvancedMarkerElement({map,position:{lat:ll[0],lng:ll[1]},content:e,title,zIndex:cls==="h"?1000:undefined});
+    if(n!=null)m.addListener("click",()=>goCard(n));bounds.extend(m.position);return m};
+  if(sel<0){
+    TRIP.days.forEach(d=>dayPts(TRIP.days.indexOf(d)).forEach(s=>{if(!s.hotel)pin(s.ll,"",`var(--${d.city})`,"s",s.n)}));
+    pin(H.ll,"宿","","h",H.n);
+    const note=$("#mnote");if(note)note.textContent="● 景點（顏色代表城市）　宿 住宿";
+  }else{
+    const city=`var(--${TRIP.days[sel].city})`,pts=dayPts(sel);let n=0;
+    pts.forEach(s=>s.hotel?pin(s.ll,"宿","","h",s.n,"宿"):(n++,pin(s.ll,n,city,"",s.n,n)));
+    new Polyline({map,path:pts.map(s=>({lat:s.ll[0],lng:s.ll[1]})),strokeOpacity:0,
+      icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.75,strokeColor:cssColor(city),scale:3},offset:"0",repeat:"14px"}]});
+  }
+  map.fitBounds(bounds,40);
 }
 function drawMap(svg,sel){
   const W=svg.clientWidth,Hh=svg.clientHeight;if(!W||!Hh)return;
@@ -276,7 +316,7 @@ document.addEventListener("click",e=>{
   const h=e.target.closest("[data-h]");
   if(h){location.hash=h.dataset.h;return}
   const mk=e.target.closest(".mk");
-  if(mk&&mk.dataset.n){const card=document.querySelector(`.sc[data-n="${CSS.escape(mk.dataset.n)}"]`);if(card){document.querySelectorAll(".sc.hi").forEach(x=>x.classList.remove("hi"));card.classList.add("hi");card.scrollIntoView({block:"center",behavior:"smooth"})}return}
+  if(mk&&mk.dataset.n){goCard(mk.dataset.n);return}
   const ck=e.target.closest(".ck");
   if(ck){
     const sc=ck.closest(".sc"),k=sc.dataset.id;
