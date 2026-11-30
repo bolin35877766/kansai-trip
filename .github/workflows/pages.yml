@@ -23,7 +23,7 @@ jobs:
           GMAPS_KEY: ${{ secrets.GMAPS_KEY }}
         run: |
           mkdir _site
-          cp index.html _site/
+          cp -r index.html manifest.webmanifest icons _site/
           enc=$(printf '%s' "$GMAPS_KEY" | rev | base64 -w0)
           printf 'window.GMAPS_KEY_ENC="%s";\n' "$enc" > _site/config.js
       - uses: actions/configure-pages@v5
