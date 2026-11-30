@@ -74,6 +74,10 @@ main.wrap{padding-bottom:calc(var(--tabh) + 36px + var(--sab))}
 .flight .mid{font-size:13px;opacity:.85;text-align:center;border-top:1px dashed rgba(255,255,255,.5);padding-top:4px;min-width:72px;white-space:nowrap}
 .tl{position:relative;display:grid;gap:10px}
 .tl::before{content:"";position:absolute;left:47px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.mv{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;align-items:center;min-height:30px}
+.mv .tm{font:600 12px var(--display);color:var(--muted);text-align:right;padding-right:5px;font-variant-numeric:tabular-nums}
+.mv .lb{display:flex;align-items:center;gap:8px;margin-left:-18px;font-size:13px;color:var(--muted)}
+.mv .lb i{flex:none;font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line);font-size:10px;position:relative;z-index:1}
 .sc{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;align-items:start}
 .sc .tm{font:700 14px var(--display);text-align:right;padding-top:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sc{scroll-margin-top:calc(70px + var(--sat))}
@@ -130,7 +134,6 @@ const TRIP={
   cities:{osaka:"大阪",kyoto:"京都",kobe:"神戶"},
   kinds:{station:"交通",temple:"寺社",park:"自然",view:"景觀",street:"街區",shop:"商店街",hotel:"住宿"},
   hotel:{n:"BON Condominium Umeda",ja:"BONコンドミニアム梅田",nights:"12/12–12/16・4 晚",
-    d:"大阪市北區中崎西 3-1-4。地鐵中崎町站附近，走到梅田（大阪站）約 10 分。",
     q:"BON Condominium Umeda, 3 Chome-1-4 Nakazakinishi, Kita Ward, Osaka",ll:[34.7076,135.5012]},
   flights:{
     out:{code:"BR 176",date:"12/12（六）",from:"TPE",fromN:"桃園 T2",to:"UKB",toN:"神戶機場",dep:"14:30",arr:"18:00",dur:"2 小時 30 分"},
@@ -202,12 +205,13 @@ try{done=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
 const cvar=c=>`--c:var(--${c})`;
 const id=(i,j)=>`d${i}s${j}`;
-const pct=i=>{const s=TRIP.days[i].stops;return Math.round(s.filter((_,j)=>done[id(i,j)]).length/s.length*100)};
+const isMove=s=>s.k==="station";
+const pct=i=>{const s=TRIP.days[i].stops.map((x,j)=>[x,j]).filter(([x])=>!isMove(x));return s.length?Math.round(s.filter(([,j])=>done[id(i,j)]).length/s.length*100):0};
 const maps=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
 const S=s=>s.hotel?{...s,q:TRIP.hotel.q,ll:TRIP.hotel.ll}:s;
 const H=TRIP.hotel;
-const stayCard=()=>`<div class="stay"><div class="ic">宿</div><div><b>${esc(H.n)}</b><span>${esc(H.nights)}・${esc(H.d)}</span></div></div>`;
-const dayPts=i=>{const d=TRIP.days[i];const out=[];d.stops.map(S).forEach(s=>{if(s.ll&&!(s.hotel&&d.noHotelOnMap))out.push(s)});if(!d.noHotelOnMap&&!out.some(s=>s.hotel))out.unshift({n:H.n,t:"出發",q:H.q,ll:H.ll,hotel:true});return out};
+const stayCard=()=>`<div class="stay"><div class="ic">宿</div><div><b>${esc(H.n)}</b><span>${esc(H.nights)}</span></div></div>`;
+const dayPts=i=>{const d=TRIP.days[i];const out=[];d.stops.map(S).forEach(s=>{if(s.ll&&!isMove(s)&&!(s.hotel&&d.noHotelOnMap))out.push(s)});if(!d.noHotelOnMap&&!out.some(s=>s.hotel))out.unshift({n:H.n,t:"出發",q:H.q,ll:H.ll,hotel:true});return out};
 
 $("#title").innerHTML=`${esc(TRIP.title)}<small>${esc(TRIP.sub)}</small>`;
 document.title=TRIP.title;
@@ -230,7 +234,7 @@ function renderDay(i){
   <div class="mapbox" style="margin-bottom:14px"><svg id="msvg" role="img" aria-label="今天的景點位置"></svg></div>
   ${d.flight?flightCard(TRIP.flights[d.flight]):""}
   ${i<n-1?stayCard():""}
-  <div class="tl">${(c=>d.stops.map(S).map((s,j)=>{const lb=s.hotel?"宿":++c;return `<article class="sc${done[id(i,j)]?" done":""}" data-id="${id(i,j)}" data-n="${lb}">
+  <div class="tl">${(c=>d.stops.map(S).map((s,j)=>{if(isMove(s))return `<div class="mv"><div class="tm">${esc(s.t)}</div><div class="lb"><i>${/機場/.test(s.n)?"✈️":"🚃"}</i>${/機場/.test(s.n)?esc(s.n):"移動"}</div></div>`;const lb=s.hotel?"宿":++c;return `<article class="sc${done[id(i,j)]?" done":""}" data-id="${id(i,j)}" data-n="${lb}">
     <div class="tm">${esc(s.t)}</div>
     <div class="bd"><h3><span class="nb${s.hotel?" h":""}">${lb}</span>${esc(s.n)}</h3><span class="kind">${esc(TRIP.kinds[s.k]||"")}</span>
     ${s.d?`<p>${esc(s.d)}</p>`:""}
