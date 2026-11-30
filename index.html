@@ -93,10 +93,10 @@ main{padding-bottom:60px}
 .phs{display:flex;gap:6px;overflow-x:auto;margin:10px -42px 0 0;padding-bottom:2px;scrollbar-width:none}
 .phs::-webkit-scrollbar{display:none}
 .phs a{flex:0 0 auto}.phs img{display:block;width:144px;height:96px;object-fit:cover;border-radius:10px;background:var(--line)}
-.iw{width:220px;color:#222;font:14px/1.4 var(--body,system-ui)}
-.iw img{display:block;width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:8px}
-.iw b{display:block;font:700 15px/1.3 var(--display);cursor:pointer}.iw span{color:#666;font-size:13px}
-.iw a{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;background:#1a73e8;color:#fff;text-decoration:none;font-weight:700;font-size:13px}
+.iw{display:flex;gap:10px;align-items:center;width:230px;color:#222;font:14px/1.3 var(--body,system-ui)}
+.iw img{flex:0 0 64px;width:64px;height:64px;object-fit:cover;border-radius:8px}
+.iw div{min-width:0}.iw b{display:block;font:700 14px/1.3 var(--display);cursor:pointer}.iw span{color:#666;font-size:12px}
+.iw a{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:999px;background:#1a73e8;color:#fff;text-decoration:none;font-weight:700;font-size:12px;white-space:nowrap}
 .mapbox .gmap{position:absolute;inset:0}
 .gpin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 14px var(--display);border:2.5px solid #fff;box-shadow:0 1px 4px #0006;cursor:pointer;transform:translateY(50%)}
 .gpin.h{width:30px;height:30px;border-radius:8px;background:#D9822B;font-size:15px}
@@ -267,7 +267,7 @@ async function gMap(box,sel,tok){
   const iw=new google.maps.InfoWindow({headerDisabled:true,disableAutoPan:false});
   map.addListener("click",()=>iw.close());
   const preview=(s,n,m)=>{const e=document.createElement("div");e.className="iw";const ph=PHOTOS[s.q];
-    e.innerHTML=`${ph&&!s.hotel?`<img src="${esc(ph[0][0])}" alt="">`:""}<b>${esc(s.n)}</b><span>${esc(s.t||"")}</span><br><a href="${maps(s.q)}" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a>`;
+    e.innerHTML=`${ph&&!s.hotel?`<img src="${esc(ph[0][0])}" alt="">`:""}<div><b>${esc(s.n)}</b><span>${esc(s.t||"")}</span><br><a href="${maps(s.q)}" target="_blank" rel="noopener">在 Google 地圖開啟 ↗</a></div>`;
     e.querySelector("b").onclick=()=>goCard(n);iw.setContent(e);iw.open({map,anchor:m})};
   const city=`var(--${TRIP.days[sel].city})`,pts=dayPts(sel);let n=0;
   pts.forEach(s=>{const lb=s.hotel?"宿":++n;const e=document.createElement("div");e.className="gpin"+(s.hotel?" h":"");if(!s.hotel)e.style.background=city;e.textContent=lb;
