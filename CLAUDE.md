@@ -1,0 +1,47 @@
+# 京阪神五日遊 行程頁 — 專案說明
+
+## 概要
+
+單檔靜態網頁（`index.html`），沒有建置步驟、沒有相依套件。手機優先的旅行行程頁：
+- 上方 sticky 日期列：「總覽」＋每天一頁，hash 路由 `#all`、`#d1`…`#d5`
+- 每頁最上面一張小地圖，標出景點（編號）和住宿（「宿」）
+- 下面是時間軸景點卡，可以打勾（存在 localStorage，key 為 `trip-done:<title><sub>`）
+- 第一天、最後一天有航班卡；住宿卡出現在總覽和最後一天以外的每一天
+
+使用者主要用繁體中文溝通。
+
+## 程式結構（都在 index.html 裡）
+
+- `<style>`：CSS 變數用 `light-dark()` 同時支援淺色和深色；城市色是 `--osaka` / `--kyoto` / `--kobe`
+- `const TRIP={...}`：所有行程資料，換一趟旅行只改這段。欄位說明見 README.md
+- `S(s)`：把 `hotel:true` 的站點補上住宿的 `q` 和 `ll`
+- `dayPts(i)`：某一天要畫在地圖上的點。如果那天沒有住宿站，而且沒有設 `noHotelOnMap`，會自動在最前面加上住宿
+- `dirUrl(pts)`：產生 Google 地圖多點路線網址（最多 9 個中途點）
+- `attachMap(sel)` / `drawMap(svg, sel)`：用 SVG 畫示意地圖。`sel=-1` 是總覽（全部點），`sel>=0` 是那一天（編號＋虛線路線）。點太近時會推開，並畫一條引線指回真實位置
+- 地圖編號規則：住宿顯示「宿」，其他站點依序從 1 開始編號；時間軸卡片的 `data-n` 和地圖標記的 `data-n` 對應，點地圖標記會捲到對應卡片
+- `route()`：依 `location.hash` 決定顯示哪一頁
+
+## 為什麼地圖是 SVG 示意圖
+
+這個頁面原本是發布在 Claude artifact 上，那裡的 CSP 不允許載入 `maps.googleapis.com` 的腳本、外部圖片（地圖底圖）和其他網站的 iframe，所以只能自己畫。搬到本機或 GitHub Pages 之後沒有這些限制。
+
+## 下一步：換成真的 Google 地圖
+
+使用者想要「每頁上方一塊小地圖，標出那幾個點」，用真的 Google 地圖。建議做法：
+
+1. **Maps JavaScript API**（建議）：可以放多個自訂標記和編號，符合目前的設計
+   - 在 Google Cloud Console 建立 API key，啟用 Maps JavaScript API
+   - key 一定要設「HTTP referrer」限制（例如 `http://localhost:8000/*`、`https://<帳號>.github.io/*`），因為 key 會寫在前端
+   - 用 `AdvancedMarkerElement` 畫編號標記，顏色沿用城市色，住宿用橘色 `#D9822B`「宿」
+   - 用 `LatLngBounds` 自動縮放到當天所有點；`Polyline` 畫虛線路線
+   - 保留「點標記捲到對應卡片」的行為
+   - 把 `attachMap` / `drawMap` 換掉，其他資料結構不用動
+2. **Maps Embed API**（較簡單）：一個 iframe，但一次只能顯示一個地點或一條路線，沒辦法同時標很多個編號點，比較不符合需求
+
+API key 不要寫死在 commit 裡：可以放在獨立的 `config.js`（加進 `.gitignore`），或接受它是公開前端 key、只靠 referrer 限制保護。
+
+## 其他注意
+
+- 改完用 `python -m http.server 8000` 預覽，Maps API 在 `file://` 下可能會有 referrer 問題
+- 深色模式也要檢查地圖的樣式
+- 景點座標是大概位置，可以順便用 Places API 校正
